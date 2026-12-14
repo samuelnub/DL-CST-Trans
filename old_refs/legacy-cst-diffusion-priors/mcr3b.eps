@@ -1,0 +1,358 @@
+%\documentclass[]{spie}  %>>> use for US letter paper
+\documentclass[a4paper]{spie}  %>>> use this instead for A4 paper
+%\documentclass[nocompress]{spie}  %>>> to avoid compression of citations
+
+\renewcommand{\baselinestretch}{1.0} % Change to 1.65 for double spacing
+ 
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs} % For book tables
+\usepackage{multirow} % For tables i think
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+
+\title{(TEMP) Investigation on Prior Conditioning for Deep Learning in Compton Scatter Tomography}
+
+\author[a\thanks{\text{ }Address all correspondence to Samuel Yap, \href{mailto:s.r.yap@surrey.ac.uk}{s.r.yap@surrey.ac.uk}}]{Samuel Yap}
+\author[a]{Gustavo Carneiro}
+\author[a]{Lucia Florescu}
+\affil[a]{Centre for Vision Speech & Signal Processing, University of Surrey, Guildfordd, GU2 7XH, UK}
+%\affil[b]{Affiliation2, Address, City, Country}
+
+%\authorinfo{Further author information: (Send correspondence to Samuel Yap) E-mail: s.r.yap@surrey.ac.uk}
+
+% Option to view page numbers
+\pagestyle{empty} % change to \pagestyle{plain} for page numbers   
+\setcounter{page}{301} % Set start page numbering at e.g. 301
+ 
+\begin{document} 
+\maketitle
+
+\begin{abstract}
+Compton scatter tomography (CST) is an emerging imaging technique for reconstructing the electron density (\(\rho_e\)) of a sample from Compton-scattered radiation, offering a potential route in additional material discrimination beyond conventional transmission computed tomography (CT).  We considered a rotating-gantry CST geometry in which a cone-beam source and perpendicularly collimated detector rotated in tandem around the sample, with the intent of eventual integration into image-guided radiation therapy (IGRT) workflows. A conditional diffusion deep learning model was used to reconstruct slice-wise sample electron density from simulated measurements. In this study, we propose physically motivated priors to improve the quality and robustness of the reconstruction scheme. Specifically, we compare three reconstruction settings: a baseline diffusion model conditioned only on detector data, a back-projection prior obtained from the adjoint linearisation of the forward model, and a truncated singular value decomposition (SVD) regularised inversion based upon the linearised matrix. Reconstructions were evaluated on simulated CST data and on an out-of-distribution Shepp-Logan phantom, under both noiseless and noisy measurement conditions. Results demonstrated a 4\%-9\% improvement in PSNR, a 1\%-3\% increase in SSIM, and a 16\%-33\% reduction in RMSE between the proposed methods versus the baseline.
+
+\bigskip
+\textbf{((((((((((((((remember to clear out bracketed acronymns once they're defined}
+\end{abstract}
+%
+\begin{keywords}
+-, -, -
+\end{keywords}
+%
+\section{Introduction}
+\label{sec:intro}
+
+%Compton scatter tomography (CST) is an emerging X-ray based imaging technique that operates by detecting scattered radiation to retrieve the electron density (\(\rho_e\)) of the sample by tomographic reconstruction, which is otherwise not possible to obtain with conventional transmission-based computed tomography (CT). In non-destructive and radiographic contexts, knowledge of the electron density enables additional information to be inferred of the sample, improving material discrimination, with significance in clinical settings where precise tissue differentiation is crucial for accurate diagnosis. 
+
+%\bigskip
+%\textbf{work in progress until end of next bigskip}
+
+%Compton scatter tomography (CST) has been investigated through a range of acquisition geometries and reconstruction paradigms, motivated by the ability of scattered X-rays to provide information related to the electron density distribution of the sample. Early work introduced CST using single-sided source-detector configurations, where reconstruction was formulated analytically through inversion of the Compton scattering transform under simplified physical assumptions of single-scatter interactions and idealised measurements \cite{norton1994compton}. Subsequent developments explored applications in non-destructive testing and cultural heritage imaging using backscatter geometries suitable for inaccessible or thick samples \cite{harding2010comptonhistorical,shi2024dlcstmontecarlo,shi2025montecarlomultiplebackscatter}. While these approaches demonstrated the feasibility of scatter-based imaging, reconstruction quality remained sensitive to measurement noise and incomplete angular sampling.
+
+%To improve tomographic reconstruction, related works considered more specialised acquisition geometries. Three-dimensional CST systems employed detectors arranged around the object volume, enabling volumetric reconstruction through inversion of toric-section and spindle-based Radon transforms \cite{webberlionheart2017threedimensionalcst,webber2019compton}. Similarly, analytic inversion formulas for double circular arc transforms arising from CST systems with uncollimated detector arrangements were investigated \cite{tarpau2019analytic}. These analytical approaches provided important theoretical guarantees regarding uniqueness and invertibility; however, tractable inversions generally required restrictive assumptions including negligible attenuation, ideal detector measurements, single-scatter dominance, and noise-free measurements. Such assumptions limit applicability when considering experimentally acquired data, where multiple scattering, attenuation, and stochastic noise substantially affect the measured signal.
+
+%Application-specific imaging tasks have led to the development of alternative CST configurations. Two-dimensional projection-based Compton imaging approaches were investigated for image guidance in lung stereotactic body radiation therapy (SBRT), where reduced-dimensional imaging simplified the reconstruction problem while retaining sensitivity to tissue electron density \cite{redler2018comptonlung}. Similarly, experimental data obtained from full-field rotational scatter measurements were able to retrieve viable three-dimensional reconstructions using the simultaneous iterative reconstruction technique (SIRT) \cite{ruben2022fullfieldscattertomo}, demonstrating the ability of CST in view of real-world data. More recently, Monte Carlo-based Compton backscatter imaging systems combined spectral scatter measurements with transformer-based neural networks to improve reconstruction robustness under noisy scattering conditions \cite{shi2024comptontransformermontecarlo,shi2025montecarlomultiplebackscatter}. In parallel, translational and limited-angle CST geometries have been proposed for security screening and industrial imaging applications, where analytic inversions were derived for toric-section transforms for volumetric imaging \cite{webber2019compton}.
+
+%The complexity and ill-posedness of CST reconstruction have motivated growing interest in data-driven reconstruction methods. Initial deep learning approaches for CST employed generative adversarial networks (GANs) to directly learn mappings from scatter measurements to electron density images in acquisition geometries lacking closed-form inversion formulas \cite{ayad2023dlcst}. More recent work incorporated physics-guided iterative reconstruction through unrolled neural networks, where learned proximal operators were embedded within optimisation-inspired reconstruction schemes to improve stability and reconstruction fidelity \cite{ayad2024unwavenet}. These methods demonstrated improved robustness to sparse and noisy measurements compared with purely analytical inversions, while highlighting the importance of integrating physical priors into deep reconstruction pipelines.
+
+%The use of deep learning for inverse problems has similarly transformed reconstruction across established imaging modalities including computed tomography (CT), magnetic resonance imaging (MRI), and positron emission tomography (PET) \cite{ahishakiye2021survey,wang2020deeplearningtomo}. In particular, model-based deep learning approaches have gained prominence due to their ability to combine learned image priors with explicit knowledge of the imaging physics \cite{ongie2020dlinverseimaging,bai2020deeplearninglinearinverse}. Such approaches frequently incorporate adjoint operators, data-consistency constraints, or iterative refinement strategies to ensure that reconstructed images remain physically plausible while benefiting from the representational capacity of neural networks \cite{adler2018learnedprimaldual,raissi2019physicsneuralnetwork}. Diffusion probabilistic models have recently emerged as state-of-the-art generative reconstruction frameworks, demonstrating strong performance in medical image reconstruction and restoration tasks owing to their stability and ability to model complex image distributions \cite{yang2022diffsurvey,kazerouni2023diffusionmedicalimgsurvey,bastek2025physicsinformeddiffusion}. Their iterative denoising formulation is particularly well-suited to tomographic inverse problems involving noisy or incomplete measurements.
+
+%This study builds upon the CST acquisition geometry previously introduced\cite{yap2026diffusiondlcst}, where a cone-beam X-ray source and a perpendicularly collimated detector rotate simultaneously around the sample. Unlike several earlier CST systems requiring highly specialised detector arrangements, the proposed geometry is compatible with existing image-guided radiation therapy (IGRT) infrastructure, supporting potential integration into clinical radiotherapy environments. Reconstruction of the electron density distribution is performed using diffusion-based deep learning models conditioned on a preliminary reconstruction generated using the adjoint of a discrete linearised scattering operator derived from the CST forward model. In addition, regularisation is applied to the preliminary reconstruction to suppress noise amplification while improving edge preservation prior to diffusion-based refinement \cite{kabri2024datadrivenregularisation}. The proposed framework therefore combines physics-informed reconstruction priors with data-driven generative modelling to improve robustness and generalisability in CST image reconstruction under realistic simulated acquisition conditions.
+
+%\bigskip
+%Leveraging the effects of Compton scatter for imaging has been investigated through various scanning geometries and configurations\cite{truong2012developmentscompton}, each entailing an associated image reconstruction approach through full or approximate inversion of the derivation of the physical model that describes the system. Scanning configurations have varied with use case, ranging from single-sided source and detector geometries\cite{norton1994compton,harding2010comptonhistorical}, to detectors placed circularly and spherically around the sample\cite{tarpau2019analytic,webberlionheart2017threedimensionalcst,webber2019compton}, requiring specialised hardware configurations to reproduce. Imaging techniques varied with each scanning setup, often formulating an inversion of the physical model (or forward model) of the system\cite{tarpau2019analytic,webberlionheart2017threedimensionalcst,webber2019compton,florescu2018nonreciprocal}. For tomographic imaging, entire volumetric reconstruction of the sample was derived either in whole\cite{webberlionheart2017threedimensionalcst} through taking measurements entirely around the sample, or slice-by-slice\cite{ayad2023dlcst,yap2026diffusiondlcst}, where three-dimensional volumes could be composed by stacking individually imaged planes. However, there were instances where projection imaging was the preferred technique\cite{redler2018comptonlung,shi2024comptontransformermontecarlo}, reducing the problem to two-dimensional imaging. In cases where an analytical inversion was considered, tractable inversions were achieved when assumptions of the forward model were constrained, through limiting photons to single-scatter\cite{tarpau2019analytic,webberlionheart2017threedimensionalcst,ayad2023dlcst,ayad2024unwavenet}, ignoring photonic attenuation\cite{tarpau2019analytic,webber2019compton,ayad2023dlcst,ayad2024unwavenet}, or negating the effects of measurement noise\cite{tarpau2019analytic,webberlionheart2017threedimensionalcst,ayad2023dlcst}, which limit applicability in view of experimental data. Recent works have focused on the use of deep learning (DL) neural networks in reconstructing the electron density from measurement data, primarily in contexts where mismatch between the forward model and the inversion produced noisy or incomplete reconstructions\cite{ayad2023dlcst,ayad2024unwavenet,shi2024comptontransformermontecarlo}, which could be accounted for with data-driven methods for correction and refinement. 
+
+%Deep learning for image reconstruction has shown rapid developments in established imaging techniques such as conventional CT and magnetic resonance imaging (MRI)\cite{ahishakiye2021survey}. The procurement of large datasets and increased computational power have accelerated the research in accurate image retrieval, with DL methods often surpassing the performance of classical methods by learning patterns to denoise images while preserving edge details\cite{elad2023dldenoising}. Model-based deep learning architectures have gained momentum recently, which explicitly retain prior knowledge of the imaging system, often in the form of an adjoint of the forward model which translates data in measurement space to one which matches the imaging space\cite{ongie2020dlinverseimaging,bai2020deeplearninglinearinverse}, or through data-consistency terms, which provide constraints to the neural network to adhere to physical laws\cite{raissi2019physicsneuralnetwork,bastek2025physicsinformeddiffusion}. Iteratively refining predictions through unrolled algorithms grant additional reconstruction quality, at the cost of computational resources\cite{adler2018learnedprimaldual,ayad2024unwavenet}. In CST, deep learning for reconstruction has mirrored a similar evolution in advancement with the wider field, with earlier work utilising generative adversarial networks (GANs) to generate \(\rho_e\) images\cite{ayad2023dlcst}, with recent use of state-of-the-art transformer networks further improving reconstruction quality, especially in view of noisy scanning data\cite{ayad2024unwavenet,shi2024comptontransformermontecarlo}. Emphasis has been placed on ensuring that predicted reconstructions are robust and generalisable, which therefore led to the integration of physics-based guidance and constraints in DL CST reconstruction\cite{ayad2023dlcst,ayad2024unwavenet}, refining the problem space of possible solutions when predicting reconstructed images. 
+
+%This study builds upon our previously introduced CST scanning modality\cite{yap2026diffusiondlcst}, in which a cone-beam X-ray source and detector rotate simultaneously around the sample, with the detector collimated perpendicularly to the direction of the source beam. The scanning configuration lends itself to its relevance in medical contexts, where it can be deployed using current image-guided radiation therapy (IGRT) infrastructure, easing the barrier for practical applications in biomedical imaging. State-of-the-art diffusion DL models\cite{yang2022diffsurvey} are applied to reconstruct \(\rho_e\), with diffusion models showing high applicability in biomedical image reconstruction tasks\cite{kazerouni2023diffusionmedicalimgsurvey}. To further enhance the generalisability of the DL model on unseen samples, this study employs a discrete linearised operator derived from the scattering component of the CST forward model, with its adjoint incorporated as a preliminary reconstruction provided to the DL diffusion model. Furthermore, regularisation is applied to the preliminary reconstruction to improve edge sharpness while suppressing the effects of noise\cite{kabri2024datadrivenregularisation}. The performance of each DL method is evaluated in reconstructing the electron density in a simulated environment of the considered CST modality.
+
+Compton scatter tomography (CST) is an emerging X-ray based imaging technique that operates by detecting scattered radiation to retrieve the electron density (\(\rho_e\)) of the sample through tomographic reconstruction, which is not directly accessible with conventional transmission-based computed tomography (CT). In non-destructive and radiographic contexts, electron density provides additional information about the object under inspection, improving material discrimination, with particular relevance in clinical settings where accurate tissue differentiation is important for diagnosis and treatment planning. 
+
+Leveraging Compton scatter for imaging has been investigated through a range of acquisition geometries and reconstruction paradigms \cite{truong2012developmentscompton}. Early work by Norton considered a 2D imaging system which utilised unmoving fan-like source beam and a 1D line of detectors, which yielded cross-sectional slices of the sample under the assumption of single-scatter and no attenuation \cite{norton1994compton}. Harding and Harding later reviewed the broader development of Compton scatter imaging in historical and applied contexts, employing a wide cone source beam and 2D detector array with pinhole collimation to minimise the effects of multiple scatter, to measure backscatter in contexts where whole-body imaging was not possible \cite{harding2010comptonhistorical}. These early studies established CST as a physically meaningful imaging modality, demonstrating both its mathematical principles, and its ability to retrieve \(\rho_e\) in practice.
+
+Further studies explored more specialised geometries to improve tomographic recovery. Webber and Lionheart introduced a three-dimensional CST setup in which a \textcolor{red}{(doesn't mention beam type, presumed to be fan-like but radiating outward from the centre, 360 degrees, so that it can cover a donut shape)} source and circularly arranged point-detector arrangement; placed statically and without collimation, yielded integrals over spindle toruses, and established injectivity together with an explicit inversion formula for the associated transform to retrieve the electron density volumetrically for both monochromatic and polychromatic gamma sources \cite{webberlionheart2017threedimensionalcst}. Webber and Miller subsequently extended CST to translational geometries (such as for items along a conveyor), deriving inversion and injectivity results for the aforementioned toric-section Radon transforms \cite{webber2019compton}. Tarpau et al. considered a single fan-beam source, single-detector geometry, similarly without detector collimation and placed statically, and derived an analytic inversion formula for the resulting double-circular-arc transform using circular harmonic methods for slice-by-slice imaging of the sample \cite{tarpau2019analytic}. Imaging both scattering and attenuation, further works incorporated prior CT data with a singular fan-beam source and circularly placed uncollimated detector ring around the sample to image \(\rho_e\) in 2D planes \cite{tarpau2020comptonscatterbiimaging} , and a scatter-attenuation physics model which could simultaneously retrieve both attributes of the sample \cite{rigaud2018comptonscatter3dradon} by having a non-absorbing attenuation assumption with a scanning geometry similar to that of Webber et al \cite{webberlionheart2017threedimensionalcst}. Together, these contributions expanded the mathematical scope of CST reconstruction, although the resulting inversions remain closely tied to scanner-specific geometries and to forward models that generally assume single scattering \cite{webber2019compton,webberlionheart2017threedimensionalcst,tarpau2019analytic,tarpau2020comptonscatterbiimaging,rigaud2018comptonscatter3dradon}, simplified attenuation assumptions \cite{webber2019compton,tarpau2019analytic,rigaud2018comptonscatter3dradon}, or noise-free data \cite{webber2019compton}.
+
+---- work in progress...
+
+Elsewhere, CST has been adapted for application-specific imaging tasks. Redler et al. explored projection-based Compton scatter imaging for lung stereotactic body radiation therapy (SBRT), where the task is reduced to two-dimensional guidance imaging while preserving sensitivity to electron density variations \cite{redler2018comptonlung}. Ruben et al. demonstrated full-field scatter tomography on experimental data using simultaneous iterative reconstruction technique (SIRT), showing that viable three-dimensional reconstructions could be obtained from measured scatter data, albeit with a specialised setup geometry \cite{ruben2022fullfieldscattertomo}. Monte Carlo-based studies have investigated statistical scattering models which include multiple scattering and attenuation to train \cite{shi2024comptontransformermontecarlo,shi2025montecarlomultiplebackscatter} or validate \cite{xiao1994fundamentalcompton,godeke2023comptonimagingdatadriven} forward model and reconstruction techniques. Recent works have applied deep learning transformer models to reconstruct the statistically generated measurements in lieu of experimental data \cite{shi2024comptontransformermontecarlo,shi2025montecarlomultiplebackscatter}. These works demonstrated the feasibility of retrieving the electron density in view of multiple scatter, however inversion methods only considered single scatter, wherein deep learning models were used for multiple scatter correction \cite{shi2025montecarlomultiplebackscatter,shi2024comptontransformermontecarlo}.
+
+The ill-posedness of CST reconstruction have motivated increasing interest in data-driven methods. Deep learning approaches for CST have employed U-Nets in the refinement of reconstructions, in view of uncertainty introduced by noise \cite{godeke2023comptonimagingdatadriven}, demonstrating the ability of data-driven approaches in recovering the electron density, however, with simplified attenuation which was assumed to be homogenous throughout the sample. Ayad et al. employed generative adversarial networks (GANs) to learn mappings from scatter measurements to \(\rho_e\) images in cases where closed-form inversion was not available \cite{ayad2023dlcst}. Works by Shi et al. have also demonstrated the use of transformer models in reconstructing Compton backscatter data, correcting for noise under simple pencil-beam and samples with single inhomogeneities \cite{shi2024comptontransformermontecarlo,shi2025montecarlomultiplebackscatter}. More recent work has moved toward unrolled and wavelet-based reconstruction networks, which embed optimisation structure and physics-informed priors within the learning process to improve stability and robustness under sparse or noisy data \cite{ayad2024unwavenet}. These approaches do not remove the need for a meaningful physical model, instead refining reconstructions in view of incomplete measurements and mismatch between the idealised forward model and the measured data.
+
+Deep learning has transformed image reconstruction in established modalities such as CT and magnetic resonance imaging (MRI), where learned methods often improve denoising, artifact suppression, and edge preservation compared with classical approaches \cite{ahishakiye2021survey,elad2023dldenoising}. Model-based deep learning architectures are particularly relevant in inverse imaging as they combine learned priors with explicit knowledge of the imaging physics, often through adjoint operators, data-consistency constraints, or iterative refinement schemes \cite{ongie2020dlinverseimaging,bai2020deeplearninglinearinverse,raissi2019physicsneuralnetwork,adler2018learnedprimaldual}. In this context, diffusion probabilistic models have emerged as a strong generative framework for medical image reconstruction, offering stable denoising behaviour and a flexible representation of complex image distributions \cite{yang2022diffsurvey,kazerouni2023diffusionmedicalimgsurvey,bastek2025physicsinformeddiffusion}, its iterative refinement structure being well suited to tomographic inverse problems involving noisy and incomplete measurements. 
+
+This study builds on our previously introduced CST scanning modality \cite{yap2026diffusiondlcst}, in which a cone-beam X-ray source and detector rotate simultaneously around the sample, with the detector collimated perpendicularly to the direction of the source beam. The proposed geometry is compatible with existing image-guided radiation therapy (IGRT) infrastructure, which motivates its potential use in biomedical imaging. Reconstruction of \(\rho_e\) is performed using diffusion-based deep learning models, with a preliminary reconstruction obtained from the adjoint of a discrete linearised scattering operator derived from the CST forward model. Regularisation is then applied to the preliminary reconstruction to suppress noise amplification while improving edge preservation before diffusion-based refinement \cite{kabri2024datadrivenregularisation}. In this way, the proposed framework combines physics-informed priors with data-driven generative reconstruction to improve robustness and generalisability with simulated CST data.
+
+
+
+\section{Methods}
+\label{sec:methods}
+
+% \section{Principles of Compton Scatter Tomography}
+% \label{sec:prerequisites}
+
+The imaging via Compton Scatter Tomography (CST) comprised two stages, first the data acquisition to obtain measurement readings, and second the reconstruction of the sample via measured readings. Section~\ref{ssec:forwardmodel} describes the measurement as a function of the radiation that interacts with the material properties of the sample. Sections~\ref{ssec:reconstructiondiffusion} and \ref{sec:priors} describe the reconstruction techniques applied to retrieve the sample.
+
+% We build on the diffusion-based reconstruction framework introduced in our previous work [[[[[ref]]]]] which performed end-to-end image reconstruction by iteratively refining an initial estimate using a conditional diffusion model guided by measurement data. For completeness, the key elements of the data generation process and baseline reconstruction framework are summarised in Sections \ref{ssec:forwardmodel} and \ref{ssec:reconstructiondiffusion}.
+
+\subsection{Forward model and Data Simulation}
+\label{ssec:forwardmodel}
+
+The scanning geometry considered in this study, illustrated in Fig.~\ref{fig:setup} consisted of a monochromatic cone-beam radiation source and a 2D detector rotating in tandem around an axis which intersected the centre of the sample, with the detector collimated perpendicularly to the beam direction. 
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=6.4cm]{media/method-scanning-geom.png}
+\caption{The scanning geometry of the CST system.}
+\label{fig:setup}
+\end{figure}
+
+The intensity of scattered radiation measured by the detector at position \(\mathbf{r}_d\) at an angular position \(\theta\) was expressed as
+
+\begin{equation}
+\label{eq:datafunc}
+D(\theta,\mathbf{r}_d)=\int_{L(\theta,\mathbf{r}_d)} f(\theta,\mathbf{r}_d,\mathbf{r})\rho_e(\mathbf{r})d\mathbf{r},
+\end{equation}
+with \(\rho_e\) the electron density, and line \(L\) the line parallel to the detection direction intersecting points \(\mathbf{r}_d\), and the scatter point \(\mathbf{r}\) originating from the incident ray. Function \(f\) represents a generalised Radon transform in the form
+
+\begin{equation}
+\label{eq:generalradon}
+f(\theta,\mathbf{r}_d;\mathbf{r})=
+\int_{0}^{E_0} dE\,
+\frac{\exp\!\bigl(-\int_{\mathbf{r}}^{\mathbf{r}_d}\mu_t(l,E)\,dl\bigr)}{|\mathbf{r}_d-\mathbf{r}|^2}
+S(\theta,\mathbf{r})\frac{\exp\!\bigl(-\int_{\mathbf{r}_s}^{\mathbf{r}}\mu_t(l,E_0)\,dl\bigr)}{|\mathbf{r}-\mathbf{r}_s|^2}
+\,K(\phi,E_0),
+\end{equation}
+where \(\mu_t\) is the attenuation coefficient, \(S\) the source beam intensity, \(E_0\) the incident photon energy, and \(E\) the scattered photon energy determined by the Compton energy formula\cite{brahme2014comprehensivebiomedicalphysics}. \(K\) is the Klein-Nishina function\cite{klein1929compton}, which determined the differential cross section of scattered photons toward a given angle \(\phi\).
+
+Fixed columns of receivers in the detector array were used, which decomposed the three-dimensional problem of reconstruction into 2D reconstructions in slices defined by the receiver columns. Voxelised cuboid samples measured \(128\text{mm}\times128\text{mm}\times128\text{mm}\), with each voxel measuring \(1\text{mm}\times1\text{mm}\times1\text{mm}\). Each sample contained between 1 and 50 inhomogeneities (inserts) with varied shape, size, and position within a cylindrical region of interest (ROI) of radius \(64\text{mm}\) and length \(128\text{mm}\) along the gantry rotational axis. The background and insert materials varied in contrast in \(\mu_t\) in the range \([1.058\times10^{-5},\,1.523\times10^{0}]\text{ cm}^{-1}\), and \(\rho_e\) in the range \([5.004\times10^{19},\,5.431\times10^{24}]\text{ cm}^{-3}\). The contrast in  \(\mu_t\) and \(\rho_e\) between the inhomogeneity and the background  was in the range \([1.0001, 1.445\times 10^5]\) and \([1.00005,1.09\times 10^5]\), respectively.
+
+To evaluate the performance of the reconstruction methods on data that more closely resembled the material characteristics of clinical samples, a tissue-like dataset was additionally generated, separate from the randomised dataset described above, with geometric properties identical to the randomised dataset, but with constrained values of \(\mu_t\) and \(\rho_e\) in the ranges of \([7.452\times10^{-5},\,1.261\times10^{-1}]\text{ cm}^{-1}\) and \([3.524\times10^{20},\,5.952\times10^{23}]\text{ cm}^{-3}\), with contrast ranges of \([1.0001, 1.692\times 10^3]\) and \([1.00005,1.689\times 10^3]\), respectively, with the region outside the ROI for all samples treated as a vacuum. Values of \(\mu_t\) used were considered for the incident energy \(E_0\) defined in Eq.~\ref{eq:generalradon}.
+
+The distance between the scanning isocentre and the source and detector was 100 cm and 50 cm, respectively, with the isocentre defined as the centre of the phantom where the gantry rotates around. The 1 MeV monochromatic X-ray cone beam approximated the peak energy of a 6 MeV radiotherapy beam, with a source intensity normalised to a value of 1. The half-angle of the beam was \(\alpha\approx7.3^{\circ}\) which subtended the centre of the sample to the outer edge of the cylindrical ROI from the source beam, and constrained the range of energies of the scattered photons to be in the range \([0.324,\,0.353]\text{ MeV}\). Slice-by-slice measurements were obtained with 128 columns of receivers in the detector, where each column contained 128 receivers. 119 samples were considered for the randomised dataset, and 107 for the tissue-like dataset, with each slice of the sample determined by its composition of at least one inhomogeneity, and 200 angular positions \(\theta\) in the range \([0^{\circ},\,180^{\circ}]\). 
+
+A total of 13,010 pairs of phantom slices and corresponding detector measurements for each detector column were generated for the randomised dataset, and 12,112 phantom slices and measurement pairs for the tissue-like dataset. To evaluate the robustness of the reconstruction methods in noisy scenarios, measurement perturbations were modelled by artificially corrupting the measurement data by applying Poisson noise which reduced the mean signal-to-noise ratio (SNR) of the data to \(\approx10\,\text{dB}\) compared to its uncorrupted or clean counterpart. The applied Poisson noise mimicked the effect of photon counting on a detector, and therefore the noisy sampled data was drawn from \(x_{\text{Noisy}}\sim P(X=q)\) where \(P\) is the Poisson distribution, and \(q\) is the expected photon count calculated as \(q=x(\frac{SNR_{\text{}}^2}{\bar{x}})\), where \(SNR\) was the target SNR after corruption, and \(\bar{x}\) was the mean of the uncorrupted sample \(x\).
+
+To evaluate the ability of the reconstruction methods to reconstruct phantom geometries which more closely resembled biomedical samples, the Shepp-Logan phantom\cite{shepp1974fourier} was additionally considered. The values of \(\rho_e\) and \(\mu_t\) assigned to the phantom were determined by scaling such that the maximal value of the phantom was equal to that of the material of cortical bone (ICRU-44\cite{icru44}). The Shepp-Logan phantom was treated as a reference point for an out-of-distribution sample that did not closely mimic the variation of the simulated dataset. Inhomogeneities consisted of an additive combination of ten elliptical inserts, with size, position, and resultant material characteristics tabulated in Tab.~\ref{tab:shepploganinserts}.  The 2D Shepp-Logan phantom slice was extruded to 3D along the axis of gantry rotation to permit simulated detector measurements. Figure~\ref{fig:volume-samples} illustrates an example sample from the randomised generated dataset, as well as the Shepp-Logan phantom, and their corresponding detector measurements.
+\begin{figure}[ht]
+\centering
+\subfloat{{\includegraphics[height=8.2cm]{media/volume-samples.png}}}
+\caption{Two example samples (rows). Above: Sample from randomised generated dataset. Below: Shepp-Logan phantom. Left to right: 3D phantom geometry, specific 2D slice, corresponding noiseless detector reading, and noised detector reading. Specific ellipses composing the Shepp-Logan phantom slice are numbered.}
+\label{fig:volume-samples}
+\end{figure}
+
+\begin{table}
+    \centering
+    \begin{tabular}{ccccccc}
+ Ellipse& Centre (mm, mm)& Major Axis (mm)& Minor Axis (mm)& Rotation& \(\mu_t\text{  (cm}^{-1})\)&\(\rho_e\text{  (cm}^{-3})\)\\
+         1&  	(64, 64)&  44.16&  58.88&  \(0^{\circ}\)&  \(5.95\times10^{23}\)& \(1.26\times10^{-1}\)\\
+         2&  	(64, 62.82)&  42.39&  55.94&  \(0^{\circ}\)&  \(1.19\times10^{23}\)& \(2.52\times10^{-2}\)\\
+         3&  	(78.08, 64)&  7.04&  19.84&  \(-18^{\circ}\)&  \(3.62\times10^{20}\)& \(7.66\times10^{-5}\)\\
+         4&  	(49.92, 64)&  10.24&  26.24&  \(18^{\circ}\)&  \(3.62\times10^{20}\)& \(7.66\times10^{-5}\)\\
+         5&  	(64, 86.4)&  13.44&  16.00&  \(0^{\circ}\)&  \(1.77\times10^{23}\)& \(3.76\times10^{-2}\)\\
+         6&  (64, 70.4)&  2.94&  2.94&  \(0^{\circ}\)&  \(2.38\times10^{23}\)& \(5.04\times10^{-2}\)\\
+         7&  	(64, 57.6)&  2.94&  2.94&  \(0^{\circ}\)&  \(1.77\times10^{23}\)& \(3.76\times10^{-2}\)\\
+         8&  	(55.88, 24.96)&  2.94&  1.47&  \(0^{\circ}\)&  \(1.77\times10^{23}\)& \(3.76\times10^{-2}\)\\
+         9&  	(64, 25.28)&  1.47&  1.47&  \(0^{\circ}\)&  \(1.77\times10^{23}\)& \(3.76\times10^{-2}\)\\
+         10&  	(67.84, 25.28)&  1.47&  2.94&  \(0^{\circ}\)&  \(1.77\times10^{23}\)& \(3.76\times10^{-2}\)\\
+    \end{tabular}
+    \caption{Attributes of the inserts which composed the Shepp-Logan phantom.}
+    \label{tab:shepploganinserts}
+\end{table}
+
+
+
+\subsection{Deep Learning Diffusion Model}
+\label{ssec:reconstructiondiffusion}
+
+A conditional diffusion model\cite{ho2020denoising,lu2022conditional} was trained to reconstruct samples, in which the model learned to reverse a sequential Gaussian-noising process. Conditional diffusion models are in the class of probabilistic generative deep learning models that learn to generate samples of a target distribution based on an initial noisy distribution (\(\epsilon\sim\mathcal{N}(0,I)\)), with an additional conditioning signal applied at each timestep \(t\) to guide the reconstruction process based on known priors. Figure~\ref{fig:learned-denoising} illustrates the learned denoising process to predict from an initial noisy distribution.
+\begin{figure}[ht]
+\centering
+\subfloat{{\includegraphics[height=7cm]{media/diffusion.png}}}
+\caption{Training and inference of the learned denoising process, with timesteps from corrupted sample \(x_T\) to clean reconstruction \(\hat{x}_0\).}
+\label{fig:learned-denoising}
+\end{figure}
+
+The training process involved corrupting the clean sample \(x_0\) via the (forward) Gaussian-nosing process in increments of timesteps \(t\), from which the neural network then learned to reconstruct the corrupted signal \(x_t\) back into a clean reconstruction \(\hat{x}_0\) via a learned (reverse) denoising process. The neural network \(\hat{v}_w(x_t,t|y)\) was parameterised by trainable weights \(w\), and was conditioned on signal \(y\) for each sample at each timestep. The neural network was trained to learn the velocity (\(v\)-prediction\cite{yang2022diffsurvey,salimans2022vpred}) between the noise \(\epsilon\) and the clean signal \(x_0\), defined by
+
+\begin{equation}
+\label{eq:diffusionvelocity}
+v_t=\sqrt{\bar{\alpha}_t}\epsilon-\sqrt{1-\bar{\alpha}_t}x_0.
+\end{equation}
+
+Training loss employed the minimisation of the expected mean-squared error between predicted and true velocities:
+
+\begin{equation}
+\label{eq:diffusionloss}
+\mathcal{L}(w)=\rm I\!E_{t,x_0,\epsilon}\left[\|\hat{\textit{v}}_\textit{w}(\textit{x}_\textit{t},\textit{t}|\textit{y})-\textit{v}_\textit{t}\|^2\right]
+\;.
+\end{equation}
+
+Reconstruction (inference) was performed using the Denoising Diffusion Implicit Model (DDIM\cite{song21ddim}) sampler which we modified for \(v\)-prediction. This was done by retrieving the predicted \(x_0\) and \(\epsilon\) (\(\hat{x}_0\) and \(\hat{\epsilon}\), respectively) from the predicted velocity \(\hat{v}_t\) at timestep \(t\) via:
+
+\begin{equation}
+\label{eq:ddimretrieve}
+\hat{x}_0=\sqrt{\bar{\alpha}_t}x_t - \sqrt{1-\bar{\alpha}}\hat{v}_t, \qquad
+\hat{\epsilon}=\sqrt{\bar{\alpha}_t}\hat{v}_t + \sqrt{1-\bar{\alpha}}x_t.
+\end{equation}
+
+With this, the DDIM reverse step applied the sampling step, defined by:
+
+\begin{equation}
+\label{eq:ddimsample}
+x_{t-1}=\sqrt{\bar{\alpha}_{t-1}}\hat{x}_0 + \sqrt{1-\bar{\alpha}_{t-1}-\sigma^2_t}\hat{\epsilon} + \sigma_t\epsilon_t,
+\end{equation}
+where \(\sigma\) is controlled by the sampling hyperparameter \(\eta\in[0,1]\), and \(\epsilon_t\sim\mathcal{N}(0,I)\), which controlled the amount of random noise introduced during each sampling step, with \(\eta=0\) to produce deterministic reconstructions. The sampler was configured to perform 50 sampling steps, which was empirically found to produce high-quality predictions while minimising computational cost. The original sample was of the form \(x_0\in\mathbb{R}^{128\times128}\), and the conditioning signal was also of the form \(y\in\mathbb{R}^{128\times128}\), with the detector measurement interpolated from its original dimensions of \(128\times200\) to allow for channel-wise concatenation with \(x_t\).
+
+The datasets generated in Section~\ref{ssec:forwardmodel} were split into 10,408 training slices, 1,301 validation slices, and 1,301 test slices for the randomised dataset, and 9,690 training slices, 1,211 validation slices, and 1,211 test slices for the tissue-like dataset. The data were normalised to a range of [-1,\,1] for training and testing. The diffusion model used a U-Net\cite{ronneberger2015unet} architecture, augmented with ConvNeXt\cite{liu2022convnext} convolutional blocks. The loss function in Eq. \ref{eq:diffusionloss} was optimised with the AdamW\cite{loshchilov2019adamw} optimiser, with a learning rate of \(1\times10^{-4}\). the model was trained with a batch size of 16 for 150 epochs. Reconstruction performance against the ground truth phantom slice was quantified with the peak signal-to-noise ratio (PSNR), the structural similarity index measure (SSIM), and the root mean square error (RMSE). 
+
+
+\section{Priors}
+\label{sec:priors}
+
+% \section{Methods}
+% \label{sec:methods}
+
+To improve the robustness of the conditional diffusion model in reconstructing the sample from unseen detector measurements, the conditioning data given to the diffusion model was augmented by channel-wise concatenation to incorporate additional priors to aid the diffusion process in retrieving material contrasts and spatial features. The intuition was to provide the deep learning model with transformations of the original parameterisation of the input conditioning signal (which was in the form \((\theta,\,\textit{receiver element})\)) to match that of the desired imaging domain of \((\textit{phantom width},\,\textit{phantom height})\).
+
+\subsection{Discrete Linear Operator}
+\label{ssec:linearoperator}
+
+In conventional transmission-based computed tomography (CT), the reconstruction problem can be expressed as a system of linear equations\cite{burger2020tomographicinverseproblems,flores2015systemmatrix} in the form 
+
+\begin{equation}
+\label{eq:linearsystem}
+\mathbf{y} \approx \mathbf{A}\mathbf{x}+\epsilon,
+\end{equation}
+\textcolor{red}{"Approx" defines it better as the measurement y will not be able to be fully described by a linear discrete system A}
+
+where in the context of CST, the system matrix \(\mathbf{A}\in\mathbb{R}^{m\times n}\) described the discrete linearised approximation of the forward model, in which \(m=g\times h\) and \(n=i\times j\), where \(g=\textit{N sensor elements}\), \(h=|\theta|\), \(i=\textit{Phantom width}\) and \(j=\textit{Phantom height, in voxels}\). \(\mathbf{y}\in\mathbb{R}^{m}\) is the matrix vectorisation of the detector measurement across all gantry angles, \(\mathbf{x}\in\mathbb{R}^n\) is the vectorised imaging grid, and \(\epsilon\) represents noise in the data. From the forward model described in Sec.~\ref{ssec:forwardmodel}, the detector measurement \(D(\theta,\mathbf{r}_d)\) depended linearly on the line integral of the electron density \(\rho_e\), but it also depended non-linearly on the path integral of the (usually spatially varying) attenuation coefficient \(\mu_t\). As a result of these different co-dependences, the full forward model of CST cannot be described in whole as a fixed (constant-value) matrix \(\mathbf{A}\). Instead, the coefficients of such a matrix would need to change with each local value of \(\mu_t\). To form a tractable discrete prior, the attenuation term was fixed to a constant null value, yielding a linearised scatter-only forward operator.
+
+The formation of matrix \(\mathbf{A}\) considered the interaction between the scattering properties of the material in each voxel in the reconstruction grid, and its effect on the resulting measured data defined by the forward model data generation function \(D(\theta,\mathbf{r}_d)\) in Eq.~\ref{eq:datafunc}.  The coefficients of \(\mathbf{A}\) were formed by scanning the imaging grid per voxel position \(\mathbf{r}_{ij}\) and evaluating the measurement reading when only \(\mathbf{r}_{ij}\) had a non-zero scattering coefficient material property. The scattering property of each \(\mathbf{r}_{ij}\) was set to that of the electron density of water (\(\rho_{e_{water}}=3.342\times10^{23}\text{ cm}^{-3}\)), with a water-equivalent material chosen to reflect a clinically significant reference material to construct the coefficients of \(\mathbf{A}\). The vectorised measurement reading for each \(\mathbf{r}_{ij}\) was then inserted as the corresponding column in the resultant matrix \(\mathbf{A}\). More formally, matrix \(\mathbf{A}\) can be formulated as
+\begin{equation}
+\label{eq:matrixA}
+\mathbf{A}=
+\begin{bmatrix}
+D(\theta_{1},\mathbf{r}_{d_{1}})_{11} & D(\theta_{1},\mathbf{r}_{d_{1}})_{12} & \ldots & D(\theta_{1},\mathbf{r}_{d_{1}})_{ij}\\
+D(\theta_{1},\mathbf{r}_{d_{2}})_{11} & D(\theta_{1},\mathbf{r}_{d_{2}})_{12} & \ldots & D(\theta_{1},\mathbf{r}_{d_{2}})_{ij}\\
+\vdots & \vdots & \ddots & \vdots\\
+D(\theta_{g},\mathbf{r}_{d_{h}})_{11} & D(\theta_{g},\mathbf{r}_{d_{h}})_{12} & \ldots & D(\theta_{g},\mathbf{r}_{d_{h}})_{ij}\\
+\end{bmatrix}.
+\end{equation}
+
+
+\subsection{Back-Projection}
+\label{ssec:backprojection}
+
+Reconstruction of the sample structure from the scatter-only operator matrix of the forward model was achieved by back-projection\cite{pelt2013backprojectiontomography}, which redistributed the measured detector measurement back to the image grid. The back-projection reconstruction was performed with the adjoint of the operator matrix \(\mathbf{A}^\top\), which served as an approximation to the inversion of the discrete scatter-only forward model. The approximate reconstruction \(\mathbf{\hat{x}}\), therefore could be found with \(\mathbf{\hat{x}}=\mathbf{A}^\top \mathbf{y}\). In perturbation-free scanning conditions, the true inverse would solve \(\mathbf{Ax}=\mathbf{y}\). The adjoint instead yielded \(\mathbf{A}^{\top}\mathbf{y}=\mathbf{A}^\top\mathbf{Ax}+\mathbf{A}^\top\epsilon\). \(\mathbf{A}^\top\mathbf{A}\) acted as the normal operator that served as the point-spread operator, which redistributed the measurement energy across adjacent voxels, smoothing the output image.
+
+In classical CT, filtered back-projection compensates against smoothing by inserting a frequency-domain filter before back-projecting. This increases sharpness in the reconstruction; however, it introduces a greater sensitivity to noise and scanning imperfections, further exacerbated by the model mismatch between the forward model in Sec.~\ref{ssec:forwardmodel} and the discrete linear operator. The smoothing effect additionally resulted in a greater consistency amongst samples of varying material attenuation characteristics, especially among highly attenuating samples, where structural and contrast information was more likely to be obstructed by attenuated regions not captured in the linear discretised operator.
+
+Therefore, as a prior for deep learning conditioning, it reconstructed coarse features with sufficient spatial resolution to allow for the diffusion model to sharpen and further correct the final predicted sample. The back-projected estimate \(\mathbf{\hat{x}}\) served as an initial reconstruction that provided the deep learning model with a physically structured representation of the observed measurements, which translated data from the measurement domain to the target imaging domain.
+
+\textcolor{red}{
+As formulated in Eq.~\ref{eq:linearsystem}, a linear forward model can be described approximately through a system of linear equations. The approximate reconstruction \(\hat{\textbf{x}}\) can be found with the adjoint of operator matrix \(\mathbf{A}\), where \(\hat{\mathbf{x}}=\mathbf{A}^{\top}\mathbf{y}\). 
+}
+
+\subsection{Regularisation}
+\label{ssec:regularisation}
+
+The matrix condition number of \(\mathbf{A}\) was on the order of \(10^3\), which indicated a moderately ill-conditioned inverse problem\cite{hansen1990svdrank}, which motivated the use of spectral regularisation, based on the singular value decomposition (SVD) of the linear discretised matrix. The operator matrix was decomposed in the form \(\mathbf{A}=\mathbf{U\Sigma V}^\top\), where \(\mathbf{U}\) and \(\mathbf{V}\) contained the left and right singular vectors respectively, and \(\mathbf{\Sigma}\) was the diagonal matrix of singular values \(\{\sigma_1,...,\sigma_K\}\), with \(K\) the rank of \(\mathbf{A}\), wtih \(\sigma_k\) the singular value at index \(k\), ordered from most to least significant. 
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=6cm]{media/singular-values.png}
+\caption{All \(16,384\) non-zero singular values \(\sigma\) of matrix \(\mathbf{A}\)}
+\label{fig:singularvalues}
+\end{figure}
+
+In ideal scanning scenarios, the pseudo-inverse \(\mathbf{A}^+\) containing all singular values would yield results which minimised the \(L^2\) norm between the preliminary reconstruction and the target sample. However, in the absence of regularisation, the pseudo-inverse \(\mathbf{A}^+\) was highly sensitive to small singular values, which amplified noise and small perturbations in the measurement domain. To mitigate this effect, truncated SVD was applied to regularise the operator by retaining only the leading singular components that contributed the most to the structural quality of the sample\cite{hansen1987svdtruncated}. Truncation of the singular spectrum suppressed vector directions associated with small singular values, which contributed to the amplification of noise most strongly. The resultant regularised inverse of the linear discretised operator was of the form
+
+\begin{equation}
+\label{eq:svdtruncation}
+\mathbf{A}^+_{reg}=\mathbf{V}_k\mathbf{\Sigma}^{-1}_k\mathbf{U}^{\top}_k.
+\end{equation}
+
+
+\textcolor{red}{The regularised reconstruction \(\hat{\mathbf{x}}\) was obtained with \(\hat{\mathbf{x}}=\mathbf{A}^+_{reg}\mathbf{y}\)}
+
+The truncation threshold determined by retained rank \(k\) was treated as a tunable parameter, and its effect on reconstruction quality was experimentally measured across a range of values \(\{k\in\mathbb{Z}^+\,|\,k=1000i,\, 0\leq i< K/1000 \}\). The parameter sweep was performed on a randomly allocated subset of the dataset (\(N_{sampled}=100\) phantom slices). Performance varied non-monotonically with truncation level and empirically, it was observed that retaining approximately the first third of singular values (corresponding to a retained singular value threshold of \(\sigma_k=1.5\times10^{-2}\)) often provided the most favourable balance between detail preservation and noise suppression. Figure~\ref{fig:ranksweep} presents the findings from the conducted parameter sweep.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=5cm]{media/rank-sweep.png}
+\caption{Reconstruction quality against singular value threshold \(\sigma_k\) across randomly sampled data from the dataset, with each line representing a sample's performance as the tuning parameter varied. Metrics measured in PSNR (\(\uparrow\)), SSIM (\(\uparrow\)), and RMSE (\(\downarrow\)), with arrows indicating direction of improvement.}
+\label{fig:ranksweep}
+\end{figure}
+
+Relative to the unfiltered back-projection prior, truncated SVD regularisation provided a general improvement in preliminary reconstruction sharpness. Overall performance was dependent on individual samples, which suggested that regularisation strength interacts dually with both sample material composition and the degree of model mismatch between the forward model established in Sec.~\ref{ssec:forwardmodel} and the scatter-only discretisation of the system in matrix \(\mathbf{A}\). Samples with lower attenuation (i.e. tissue-like samples) exhibited improved agreement with the scatter-only linear model, reducing the discrepancy between the assumed linear model and the true acquisition physics. Consequently, truncated SVD tended to yield more consistent improvements for these cases.
+
+
+% \subsection{CT Prior}
+% \label{ssec:attenuationmap}
+
+% The third prior considered a CT-informed setting in which the attenuation map of the sample is assumed to be available during reconstruction. This was motivated by clinically realistic scenarios where a patient would have obtained a prior CT scan, such as during pre-treatment imaging in the context of radiation therapy. Methodologically, this prior isolated the impact of attenuation knowledge on the reconstruction problem. Because the forward model of Compton scatter within the system depended not only on the scattering distribution but also on attenuation along incident and emergent paths, access to the attenuation map reduced a major source of ambiguity in the reconstruction process. 
+
+% In clinical practice, CT images provide Hounsfield Unit (HU) values, which are related to the linear attenuation coefficient by \(\text{HU}=1000\cdot \frac{\mu-\mu_{\text{water}}}{\mu_{\text{water}}}\). The determination of accurate attenuation values is obtained through stoichiometric calibration with a known phantom of known material electron density properties. A scanner-dependent calibration curve can then be modelled to map between the known and observed electron density and attenuation values, respectively.
+
+%% Thus, CT-based HU values provided a scaled representation of the underlying observed scattering properties of the material. Applying the calibration curve for the specific scanner configuration allows the mapping of HU values to corresponding electron density values, further bridging the agreement between reconstructions from the two modalities of conventional CT and CST.
+
+% In this work, the simulated attenuation data from the data generation process in Section \ref{ssec:forwardmodel} was treated as calibration-corrected CT data acquired through pre-treatment imaging, and applied as a conditioning prior for the deep learning diffusion model.
+
+\section{Results}
+\label{sec:results}
+
+Figure~\ref{fig:bigsamples} presents comparisons of reconstructions between the methods on two clean data samples; the Shepp-Logan phantom, and an example sample slice from the test dataset. Figure~\ref{fig:samples} presents various predictions based on noiseless and noisy conditioning data for several sample slices in the test dataset. Table \ref{tab:metricstest} presents the quantitative performance metrics of each method over the test dataset. The Baseline method\cite{yap2026diffusiondlcst} encompasses the reconstruction scheme where the diffusion deep learning model received only the measurement data as a conditioning signal. The Back-Projection method encompasses the method described in Sec.~\ref{ssec:backprojection}, and the Regularisation method encompasses the method described in Sec.~\ref{ssec:regularisation}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=18cm]{media/big-samples.png}
+\caption{Reconstructions of example slices. For each sample, each method presents its conditioning input and its prediction under both clean and noisy conditions. The discrepancy map (\(\hat{x}-x\)) between prediction and ground truth is shown on the right for each prediction, accompanied by quantitative performance metrics.}
+\label{fig:bigsamples}
+\end{figure}
+
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=12cm]{media/samples.png}
+\caption{Reconstruction of slices from the test dataset for each method, performed using clean and noisy detector measurements. Corresponding evaluation metrics are indicated to the right of each prediction.}
+\label{fig:samples}
+\end{figure}
+
+
+\begin{table}[h]
+\caption{Performance metrics over the test dataset, trained and evaluated under clean measurement data. Arrows indicate direction of improvement, with best performing method under clean and noisy conditions for each metric in \textbf{bold}.}
+\begin{center}
+\begin{tabular}{lllll}
+                 && PSNR (\(\uparrow\)) Mean \(\pm\) SD \(\quad\) & SSIM (\(\uparrow\)) Mean \(\pm\) SD  \(\quad\) & RMSE (\(\downarrow\)) Mean \(\pm\) SD \(\quad\) \\ \toprule
+ \parbox[t]{2mm}{\multirow{3}{*}{\rotatebox[origin=c]{90}{Clean}}}&Baseline        & 37.37 \(\pm\) 4.68& 0.9148 \(\pm\) 0.0167& 0.01573 \(\pm\) 0.00939\\
+ &Back-Projection & 40.07 \(\pm\) 4.35&  0.9347 \(\pm\) 0.0095& 0.01136 \(\pm\) 0.00675\\
+ &Regularisation& \textbf{40.74} \(\pm\) 4.40& \textbf{0.9400} \(\pm\) 0.0105& \textbf{0.01055} \(\pm\) 0.00636\\ \toprule
+ \parbox[t]{2mm}{\multirow{3}{*}{\rotatebox[origin=c]{90}{Noisy}}}& Baseline        
+& 36.81 \(\pm\) 4.67& 0.9085 \(\pm\) 0.0155&0.01674 \(\pm\) 0.00993\\
+ & Back-Projection 
+& 38.37 \(\pm\) 4.67& 0.9197 \(\pm\) 0.0163&0.01400 \(\pm\) 0.00826\\
+ & Regularisation& \textbf{38.49} \(\pm\) 4.77& \textbf{0.9287} \(\pm\) 0.0135&\textbf{0.01388} \(\pm\) 0.00839\\ \toprule
+\end{tabular}
+\end{center}
+\label{tab:metricstest}
+\end{table}
+
+\section{Discussion}
+\label{sec:discussion}
+
+The integration of formulated priors into the deep learning diffusion model training and inference scheme provided an improvement in performance across all metrics compared to the baseline method previously established. From Tab.~\ref{tab:metricstest}, it was observed that the back-projection method produced a 7\% and 2\% improvement in PSNR and SSIM respectively, and a 28\% reduction in RMSE when presented with clean data. With regularisation, an improvement of 9\%, 3\%, and a reduction of 33\% was observed for clean data over the test dataset for PSNR, SSIM, and RMSE respectively. When trained and evaluated under noisy data, the back-projection method obtained a 4\% and 1\% improvement in PSNR and SSIM respectively, and a 16\% reduction in RMSE over the baseline method under similar noisy conditions. Likewise, regularisation achieved a 5\% and 2\% improvement in PSNR and SSIM respectively, and a 17\% reduction in RMSE on the test dataset. 
+
+Between the proposed methods, it was observed that back-projection exhibited a greater latitude against the effects of noise when compared to the regularised method; however, the regularised method was still able to resolve sharper edge details in both noiseless and noisy conditions. The material attenuation characteristics played a significant role in the ability of the back-projection and regularised operators to accurately recover the electron density, with highly attenuating regions in a sample rendering as darkened areas where the mismatch between the forward model and the discrete linear operator manifested most visibly, such as in the top-left corner of the test dataset sample in Fig.~\ref{fig:bigsamples}. In situations where samples exhibited lower attenuation, such as in the Shepp-Logan phantom, homogenous regions of \(\rho_e\) were preserved with greater precision. Amongst the samples in Fig.~\ref{fig:samples}, it can be noted that when presented with clean data, the proposed methods were able to more accurately reconstruct the electron density in the presence of low-contrast data, such as with sample (c). Similarly, detail retrieval with small inserts was improved by the proposed methods under both clean and noisy conditions, such as with samples (a), (d), and (f).
+
+When presented with out-of-distribution data in the form of the Shepp-Logan phantom, the reconstruction quality between the baseline method and the proposed methods contrasted most, as the baseline method failed to adequately reconstruct coarse spatial structures. The proposed methods were able to reconstruct broad features, particularly when noise was minimal. However, when presented with noise, the proposed methods began to degrade in reconstruction quality, noticeably in retrieving accurate contrast values and smaller details. Generally, the transformation of the original measurement data to match that of the target imaging domain provided broad structural cues which were able to guide the diffusion model when reconstructing out-of-distribution data which the neural network was unaccustomed to encountering.
+
+Future work aims to improve the generalisability of the deep learning methods to reconstruct in view of varied data. This may be achieved through further expansion of the dataset to incorporate greater variance, incorporating samples adapted from medical CT images to further strengthen its performance when presented with clinical data. Improvements in reconstruction quality, particularly in the presence of low contrast data, small inserts, as well as noise, may be investigated through concurrent means by which to improve DL model robustness. This may be achieved through further research into incorporating constraints and guidance mechanisms for predictions to adhere to the underlying mechanics of the CST system, capturing processes such as attenuation when learning to reconstruct.
+
+This study proposes improvements to the previously established CST modality by incorporating formulated priors which modelled in part the physical processes governing the system. The continued pursuit of accurately determining the electron density through non-invasive methods paves the way for further research into applying CST as a beneficial aid in clinical settings.
+
+
+
+% References
+\bibliography{report} % bibliography data in report.bib
+\bibliographystyle{spiebib} % makes bibtex use spiebib.bst
+
+\end{document} 

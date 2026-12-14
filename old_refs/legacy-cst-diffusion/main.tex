@@ -1,0 +1,254 @@
+%\documentclass[]{spie}  %>>> use for US letter paper
+\documentclass[a4paper]{spie}  %>>> use this instead for A4 paper
+%\documentclass[nocompress]{spie}  %>>> to avoid compression of citations
+
+\renewcommand{\baselinestretch}{1.0} % Change to 1.65 for double spacing
+ 
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{graphicx}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{booktabs} % For book tables
+\usepackage[export]{adjustbox} % For cropping images
+\usepackage{subfig} % For sub-figures
+\usepackage{float}
+
+\title{Deep Learning Diffusion Models for\\Compton Scatter Tomography}
+
+\author[a\thanks{\text{ }Address all correspondence to Samuel Yap, \href{mailto:s.r.yap@surrey.ac.uk}{s.r.yap@surrey.ac.uk}}]{Samuel Yap}
+\author[a]{Gustavo Carneiro}
+\author[a]{Lucia Florescu}
+\affil[a]{Centre for Vision Speech \& Signal Processing, University of Surrey, Guildford, GU2 7XH, UK}
+%\affil[b]{Affiliation2, Address, City, Country}
+
+%\authorinfo{Further author information: (Send correspondence to Samuel Yap) E-mail: s.r.yap@surrey.ac.uk}
+
+% Option to view page numbers
+\pagestyle{empty} % change to \pagestyle{plain} for page numbers   
+\setcounter{page}{301} % Set start page numbering at e.g. 301
+
+\begin{document} 
+\maketitle
+
+\begin{abstract}
+Compton scatter tomography (CST) is an imaging technique that utilizes scattered X-ray radiation for 3D reconstruction of the electron density (\(\rho_e\)), which is otherwise not directly possible with transmission computed tomography (CT), thus providing additional information for material differentiation. In this study, we considered a CST scanning mechanism where a cone-beam source and an angularly-selective flat detector rotate in tandem around the sample, and applied a deep-learning diffusion model to reconstruct the electron density of the sample, with the 3D reconstruction performed slice-by-slice. This scanning mechanism  could be readily implemented with current technologies for image-guided radiation therapy.
+To facilitate deep learning studies, 13,010 pairs of ground-truth 2D slice images of electron density and the corresponding detector readings were generated through numerical experiments. A conditional diffusion model was trained on a data subset to predict the velocity signal over a cosine noise schedule. We employed a U-Net architecture for the  diffusion model, augmented with ConvNeXt blocks, and applied DDIM sampling over 100 timesteps. Evaluation on a testing data subset  demonstrated mean PSNR $\approx$\,37.1\,dB, SSIM $\approx$\,0.899, and RMSE $\approx$\,0.0160, with similar performance  (2 to 7\% deviation for all metrics) when evaluated under Poisson-noised detector readings. 
+\end{abstract}
+
+% Include a list of keywords after the abstract 
+\keywords{Compton Scatter Tomography (CST), Electron Density (\(\rho_e\)), Deep Learning, Conditional Diffusion Model, Image Reconstruction}
+
+
+\section{INTRODUCTION}
+\label{sec:introduction}  % \label{} allows reference to this section
+
+% new stuff (mainly incorporated from confirmation report)
+CST is an emerging X-ray based imaging technique which is based on the detection of Compton scattered radiation by the sample for tomographic reconstruction of the electron density, which is otherwise not possible with conventional transmission-based computed tomography. Knowledge of the electron density enables more precise material discrimination with significant implications in clinical settings, where precise tissue differentiation is needed.
+
+The use of Compton scattering for both two-dimensional and volumetric imaging has been investigated through various scanning mechanisms, each with an associated formalism describing the forward process of photonic interactions within the system \cite{ravishankar2019imagereconsurvey,tarpau2019analytic,ayad2024unwavenet}. Reconstruction of the electron density was performed for such scanning configurations using a mixture of algebraic inversions \cite{webberlionheart2017threedimensionalcst,tarpau2019analytic, florescu2018nonreciprocal} and data-driven deep-learning \cite{shi2024dlcstmontecarlo,ayad2023dlcst,ayad2024unwavenet} approaches, which have shown effectiveness in image reconstruction when given modality-specific Compton scatter measurement data. However, these works have not considered processes such as photonic attenuation \cite{webberlionheart2017threedimensionalcst,tarpau2019analytic,ayad2023dlcst,ayad2024unwavenet} or spurious noise \cite{webberlionheart2017threedimensionalcst,tarpau2019analytic,ayad2023dlcst} when measurement data were numerically generated for reconstruction, limiting their applicability to reconstruct \(\rho_e\) with experimental data.
+
+In this work, we consider a novel CST scanning mechanism where a cone-beam source and a detector collimated in a direction perpendicular to the direction of the source beam rotate simultaneously around the sample. Based on such measurements, deep-learning diffusion models are applied to reconstruct the electron density of the sample. Deep learning in image reconstruction tasks has shown rapid advancements for established techniques such as CT\cite{ahishakiye2021survey}, leveraging large datasets and increased computational 
+power, while often surpassing the performance of classical methods by learning how 
+to denoise images while preserving edge details\cite{elad2023dldenoising}. In this study, state-of-the-art diffusion models are applied to reconstruct \(\rho_e\). 
+Recent years have shown the high applicability of diffusion models\cite{kazerouni2023diffusionmedicalimgsurvey} for reconstruction tasks, but deep learning diffusion based reconstruction has yet to be applied in the field of CST. We evaluate the performance of applying diffusion models for reconstructing the electron density in a simulated environment of the considered novel CST scanning modality.
+
+% literature
+
+% our setup
+
+% reasons why we investigate our setup
+
+
+%CST is an emerging imaging technique that uses X-ray radiation for 3D reconstruction of the electron density, which is otherwise not possible with conventional computed tomography. This in turn allows for more accurate material differentiation and has important implications for biomedical applications and material detection. Various scanning configurations and approaches for image reconstruction for CST  have been investigated\cite{ravishankar2019imagereconsurvey,webber2019compton,tarpau2019analytic,ayad2024unwavenet}. In this study, we consider for the first time a scanning mechanism where a cone-beam source and an angularly-selective flat detector rotate in tandem around the sample,  and apply deep-learning (DL) diffusion models to reconstruct the electron density of the sample.  This scanning mechanism  could be readily implemented with current technologies for diagnostics imaging and image-guided radiation therapy. 
+
+%\textcolor{red}{rewrite (dont verbatim repeat the abstract)/expand intro, wider lit review and purposes / motivation / mechanisms of how it works}
+
+
+%The purpose of this study is to apply deep-learning (DL) diffusion models to reconstruct the electron density of the sample based on a scanning mechanism where a cone-beam source and an angularly-selective flat detector rotate in tandem around the sample. Various scanning configurations and approaches for image reconstruction have been investigated\cite{ravishankar2019imagereconsurvey,webber2019compton,tarpau2019analytic,ayad2024unwavenet}, however, this specific scanning mechanism has not been considered but could be readily implemented with present infrastructure. 
+%\textcolor{red}{The applicability of this DL study can then be applied to clinically relevant downstream classification and segmentation tasks, with the goal of accurate materials identification in aiding diagnostic imaging and image-guided radiation therapy.} 
+
+
+
+\section{METHODS}
+\label{sec:methods}
+
+As the proposed CST scanning mechanism is yet to be implemented, the datasets used in this study were generated through numerical experiments. 
+%To address the need for In lieu of resource-intensive real-world data acquisition, data simulation allowed the production of scalable and accurately labeled images, which addressed the need for large datasets in training DL models. 
+This was used to train a deep learning diffusion model, and to evaluate its quantitative performance in reconstructing the electron density based on unseen samples in the testing set.
+
+
+\subsection{Forward Model and Data Simulation}
+\label{subsec:data-sim}
+
+We considered a scanning geometry as presented in Fig.~\ref{fig:setup}, where a 2D collimated detector and a radiation source rotate together around an axis that goes though the center of the sample. Specifically, a cone‑beam monochromatic source and a detector array collimated perpendicularly to the beam direction was considered. 
+ %The one-dimensional detector array consisted of \(N\) detector elements, 
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=6.4cm]{media/method-scanning-geom.png}
+\caption{The scanning geometry of the CST system.}
+\label{fig:setup}
+\end{figure}
+ 
+ For an angular position $\theta$, the intensity of the scattered radiation measured by the detector at position ${\bf r}_{d}$ is expressed as
+
+\begin{equation}
+\label{eq:data}
+D(\theta,\mathbf{r}_d)=\int_{L(\theta,\mathbf{r}_d)} f(\theta,\mathbf{r}_d,\mathbf{r})\rho_e(\mathbf{r})d\mathbf{r},
+\end{equation}
+with \(\rho_e\) the electron density, and line \(L\) the line parallel to the detection direction passing through \(\mathbf{r}_d\) and intersecting the incident ray at scatter point \(\mathbf{r}\). Function \(f\) represents a generalised Radon transform expressed as
+
+
+\begin{equation}
+\label{eq:generalised-radon}
+f(\theta,\mathbf{r}_d;\mathbf{r})=
+\int_{0}^{E_0} dE\,
+\frac{\exp\!\bigl(-\int_{\mathbf{r}}^{\mathbf{r}_d}\mu_t(l,E)\,dl\bigr)}{|\mathbf{r}_d-\mathbf{r}|^2}
+S(\theta,\mathbf{r})\frac{\exp\!\bigl(-\int_{\mathbf{r}_s}^{\mathbf{r}}\mu_t(l,E_0)\,dl\bigr)}{|\mathbf{r}-\mathbf{r}_s|^2}
+\,K(\phi,E_0),
+\end{equation}
+where \(\mu_t\) is the attenuation coefficient, \(E_0\) the incident photon energy, \(E\) the scattered photon energy, \(S\) the source beam intensity, and
+
+\begin{equation}
+\label{eq:klein}
+K(\phi,E_0)=\tfrac{1}{2}r_e^2\left(\frac{E}{E_0}\right)^2\left[\frac{E}{E_0}+\frac{E_0}{E}-\sin^2(\phi)\right]\;
+\end{equation}
+is the Klein-Nishina function\cite{klein1929compton}, describing the probability and angular distribution of Compton scattering. \(\phi\) is the scattering angle, and \(r_e\) the classical electron radius. The energy \(E\) of the scattered radiation at angle \(\phi\) relative to the incent X-ray photon direction, is given by
+\begin{equation}
+\label{eq:compton}
+E=\frac{E_0}{1 + \left( \frac{E_0}{m_ec^2} \right)\,(1 - \cos\phi)},
+\end{equation}
+where \(m_e\) is the electron rest mass and \(c\) is the speed of light.
+
+By utilizing the data collected by fixed columns of receivers in the detector array, the three-dimensional problem of image reconstruction decomposes into 2D reconstructions in planes defined by the receiver columns. In this study, we considered pairs of ground-truth phantom slice images and the corresponding detector readings.
+%$E_0=1$ MV,  which is approximately the effective peak energy of a \(6\,\text{MeV}\)  beam generated by a linear accelerator.  Phantoms were generated as
+Voxelized cuboid samples of dimension \(128\,\text{mm} \times 128\,\text{mm} \times 128\,\text{mm}\) were considered,  with the voxel size of  \(1\,\text{mm} \times 1\,\text{mm} \times 1\,\text{mm}\). Each sample contained between 1 and 50 inhomogeneities (inserts) contained in a cylindrical region of interest (as illustrated in Fig.~\ref{fig:setup}) of varying shape, size and position and characterized by varying contrast in the energy-dependent attenuation coefficient \(\mu_t\) and electron density \(\rho_e\), with values  in the range \([1.058\times10^{-5},~1.523\times10^{0}]\)\,cm\(^{-1}\) and \([5.004\times10^{19},~5.431\times10^{24}]\)\,cm\(^{-3}\), respectively. 
+The contrast in  \(\mu_t\) and \(\rho_e\) between the inhomogeneity and the background  was in the range $[1.0001, 1.445\times 10^5]$ and $[1.00005,1.09\times 10^5]$, respectively.
+%contrast values \(C\) spanning \(\log_{10}(C_{\mu_t})\in[6.080\times10^{-5}, 5.158]\), and \(\log_{10}(C_{\rho_e})\in[2.301\times10^{-5}, 5.036]\).
+
+%(corresponding to values for Hydrogen at the lower bound, and Iridium and Osmium at the upper bounds respectively). Material characteristics for \(\mu_t\) were determined from elements and compounds in the NIST\cite{hubbell1995nist} materials database. The electron density was computed as \(\rho_e=N_A\rho Z/A\), where \(N_A\) is the Avogadro constant, \(\rho\) the mass density of the element, \(Z\) the atomic number, and \(A\) the elemental mass number. For compound materials, fractional electron densities were computed for each constituent element and summed. Such values of \(\mu_t\) and \(\rho_e\) were assigned randomly to the inhomogeneities and background of the samples.
+
+The distance between the center of the sample and the source and detector was $100$ cm  and $50$ cm,  respectively. The monochromatic X-ray source beam was simulated as a cone-beam of energy 1\,MeV, which mimics the peak energy of a 6\,MeV radiotherapy beam. The intensity of the beam at the source was normalized to a value of 1. The half-angle of the source cone beam was \(\alpha\approx7.3^{\circ}\), which determined the range of energies of the scattered photons to be [0.324\,MeV, 0.353\,MeV].
+%The source cone‑beam half‑angle was  \(\alpha\approx7.3^\circ\), which then determined the range of energies of the scattered photons to be [0.324\,MeV, 0.353\,MeV].
+%In our simulations, $E_0=1$ MV,  which is approximately the effective peak energy of a \(6\,\text{MeV}\)  beam generated by a linear accelerator, and the detector energy range used (\([0.324\,\text{MeV}, 0.353\,\text{MeV}]\)) was determined based on  the minimum and maximum scattered energies that resulted from the scattering angles of \(\phi\) bound by the angular spread of \(\alpha\). 
+The detector consisted of $128$ columns of receivers, with $128$ receivers in each column. 119 samples were considered, and, for each sample, the slices determined by each column of receivers that contain at least one inhomogeneity, and  200 angular positions $\theta$ in the range $[0^\circ,~180^\circ]$. 
+A total of 13,010 pairs  of phantom slices and the corresponding detector readings (the data function \(D\) in Eq.~\ref{eq:data}) for each detector column were generated. To model measurement noise and to determine the robustness of the reconstruction approach in noisy scenarios, Poisson noise was applied to the simulated measurement data which corresponded to a reduction of the mean signal-to-noise ratio (SNR) to roughly 10\,dB. Figure~\ref{fig:generated-sample} illustrates an example of a sample and simulated measurement.
+
+
+\begin{figure}[ht]
+\centering
+\subfloat{{\includegraphics[height=4cm]{media/method-generated-sample.png}}}
+\caption{Generated sample. Left to right: 3D phantom geometry, specific 2D slice, corresponding noiseless detector reading, and noised detector reading.}
+\label{fig:generated-sample}
+\end{figure}
+
+
+
+
+
+
+\subsection{Deep Learning Diffusion Model}
+\label{subsec:recon}
+
+This study employed a conditional diffusion model\cite{ho2020denoising,lu2022conditional}, which is in the class of probabilistic generative models\cite{yang2022diffsurvey} that learn to reverse a sequential Gaussian-noising process (with noise \(\epsilon\) sampled from normal distribution \(\mathcal{N}(0,I)\)) to reconstruct images conditioned on input data. The model was trained on the data generated by the method described in Sec.~\ref{subsec:data-sim}, which learned to predict the electron density values in a ground truth phantom slice \(x_0 \in \rm I\!R^{128\times128}\) directly from measured detector reading \(y \in \rm I\!R^{200\times128}\). The training process involves corrupting the clean signal \(x_0\) via the forward process, from which a neural network learns to denoise the corrupted signal \(x_t\) back into a clean reconstructed signal \(\hat{x}_0\) via a learned reverse (denoising) process.  Figure~\ref{fig:learned-denoising} illustrates the learned denoising scheme employed by the conditional diffusion model.
+
+\begin{figure}[ht]
+\centering
+\subfloat{{\includegraphics[height=7.3cm]{media/method-learned-denoise.png}}}
+\caption{Overview of training and inference over the learned denoising process, with successive timesteps from corrupted sample \(x_T\) to clean reconstruction \(\hat{x}_0\).}
+\label{fig:learned-denoising}
+\end{figure}
+
+\newpage
+
+The forward process gradually corrupted \(x_0\) over timesteps \(t = 1,...,T\), where \(T=1,000\), which produced
+
+\begin{equation}
+\label{eq:diff-xt}
+%q(x_t|x_{-1})=\mathcal{N}(x_t;\sqrt{1-\beta_t}x_{t-1},\beta_tI), \quad t=1,2,...,T
+x_t=\sqrt{\overline{\alpha}_t}x_0+\sqrt{1-\overline{\alpha}_t}\epsilon, \quad\text{where}\quad \epsilon\sim\mathcal{N}(0,I)
+\;,
+\end{equation}
+where \(\overline{\alpha}_t=\prod^{t}_{s=1}(1-\beta_s)\), and \(\beta\) is the variance schedule. Here, we used the cosine schedule\cite{nichol2021cosine}. To perform prediction, the model was trained to learn velocity prediction (\(v\)-prediction)\cite{salimans2022vpred,yang2022diffsurvey}, defined by
+
+\begin{equation}
+\label{eq:diff-vt}
+v_t=\sqrt{\overline{\alpha}_t}\epsilon-\sqrt{1-\overline{\alpha}_t}x_0
+\;.
+\end{equation}
+
+The diffusion neural network \(\hat{v}_w(x_t,t|y)\), parameterized by trainable weights \(w\), received both the noised sample \(x_t\) at timestep \(t\) and condition signal \(y\). Training loss employed a minimization of the mean-squared error between predicted and actual velocities:
+
+\begin{equation}
+\label{eq:diff-loss}
+\mathcal{L}(w)=\rm I\!E_{t,x_0,\epsilon}\left[\|\hat{\textit{v}}_\textit{w}(\textit{x}_\textit{t},\textit{t}|\textit{y})-\textit{v}_\textit{t}\|^2\right]
+\;.
+\end{equation}
+
+Inference was performed using the Denoising Diffusion Implicit Model (DDIM)\cite{song21ddim} sampler which we adapted for \(v\)-prediction. The sampler was configured to perform 50 sampling steps, which we empirically found to produce high-quality predictions while minimizing computational cost. The diffusion model used a U-Net\cite{ronneberger2015unet} architecture, augmented with ConvNeXt\cite{liu2022convnext} convolutional blocks. The loss function described in Eq.~\ref{eq:diff-loss} was optimized with the AdamW\cite{loshchilov2019adamw} optimizer, with a learning rate of \(1\times10^{-4}\), and the model was trained with a batch size of 16 for 150 epochs using the generated dataset, which was split into 10,408 training slices, 1,301 validation slices, and 1,301 test slices, normalized to a range of [-1,1] during training and inference. Deep-learning model performance  was quantified in terms of the peak signal-to-noise ratio (PSNR), the structural similarity index measure (SSIM),  and the root mean square error (RMSE) based on the comparison between the predicted images  and the ground truth.
+%Given \(m\times n\) images of prediction \(\hat{x}\) and ground-truth \(x\), PSNR is defined as
+% \begin{equation}
+% \label{eq:psnr}
+% PSNR=10\cdot \log_{10}(\frac{MAX_x^2}{MSE}),
+% \end{equation}
+% where \(MAX_x\) is the maximum possible value of image \(x\), and \(MSE\) is the mean squared error, defined in Eq.~\ref{eq:mse}. SSIM is defined as
+% \begin{equation}
+% \label{eq:ssim}
+% SSIM=\frac{(2\mu_{\hat{x}}\mu_x+c_1)(2\sigma_{\hat{x}x}+c_2)}{(\mu_{\hat{x}}^2+\mu_y^2+c_1)(\sigma_{\hat{x}}^2+\sigma_x^2+c_2)},
+% \end{equation}
+% where \(\mu\) are the sample means of each image, \(\sigma^2\) the sample variances of each image, \(\sigma_{\hat{x}x}\) the sample covariance of both images, and \(c_1\) and \(c_2\) the stabilization variables. RMSE is defined as the root of the mean squared error, with MSE defined as
+% \begin{equation}
+% \label{eq:mse}
+% MSE=\frac{1}{mn}\sum\limits_{i=0}^{m-1}\sum\limits_{j=0}^{n-1}[\hat{x}(i,j)-x(i,j)]^2,
+% \end{equation}
+% where \(i\) and \(j\) are pixel coordinates within each image.
+
+%\newpage
+
+
+\section{RESULTS}
+\label{sec:results}
+
+ Figure~\ref{fig:sample} presents a comparison between predictions based on noiseless versus noisy conditioning data for a given slice, and Fig.~\ref{fig:samples} presents the reconstructed images for samples of various structure and contrasts when conditioned with clean and noisy detector readings. Table~\ref{tab:metrics} presents the performance metrics over the entire training set.
+
+\begin{figure}[ht]
+\centering
+\subfloat{{\includegraphics[height=7.3cm]{media/results-sample.png}}}
+\caption{Reconstruction of an example slice from the test dataset using clean (row (a)) and noisy (row (b)) data. The map of the error (\(\hat{x}-x\)) between prediction and ground truth is shown on the rightmost column. The table presents  the performance metrics for this particular slice.}
+\label{fig:sample}
+\end{figure}
+
+
+\begin{figure}[H]
+\centering
+\subfloat{{\includegraphics[height=8.1cm]{media/results-samples-nomeas.png}}}
+\caption{Reconstruction of slices from the test dataset, with reconstructions \(\hat{x}\) performed using clean and noisy detector measurements. Corresponding evaluation metrics are indicated underneath each prediction.}
+\label{fig:samples}
+\end{figure}
+
+\begin{table}[h]
+\caption{Performance metrics of the diffusion model over the entire test dataset, comparing prediction performance between noise-free (clean) and noisy conditioning data. Arrows indicate the direction of improvement.}
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+Diffusion Conditioning Signal \(\qquad\)     & PSNR (\(\uparrow\)) Mean \(\pm\) SD & SSIM (\(\uparrow\)) Mean \(\pm\) SD & RMSE (\(\downarrow\)) Mean \(\pm\) SD \\ \toprule
+Clean                              & \(37.13\,\pm\,4.52\)                          & \(0.8992\,\pm\,0.0208\)                         & \(0.01603\,\pm\,0.00943\)                        \\
+Noised (\(\sim10\,\text{dB SNR}\)) & \(36.44\,\pm\,4.41\)                          & \(0.8880\,\pm\,0.0220\)                         & \(0.01715\,\pm\,0.00934\) \\ \toprule                     
+\end{tabular}
+\end{center}
+\label{tab:metrics}
+\end{table}
+
+
+\section{CONCLUSION AND DISCUSSION}
+\label{sec:conclusion}
+
+ The diffusion model, trained on supervised pairings of ground truth phantom data and numerically generated detector measurements, was able to perform cross-domain prediction between measurement space and phantom space to estimate \(\rho_e\) with good agreement against the ground truth on unseen samples, both in terms of error rates and structural coherence. When trained and evaluated with noisy data, the model retained good performance relative to its noiseless counterpart, seeing a sub-7\% increase in RMSE rates, a 2\% drop in PSNR, and a 1.5\% decrease in SSIM, with minimal change in variance or shifts in distribution with respect to metrics in Tab.~\ref{tab:metrics}. For samples containing regions of low contrast or  small inhomogeneities (such as samples (d) and (e) in Fig.~\ref{fig:samples}, respectively), there may be erroneous noise or structural inconsistencies in predictions. However, structural features align well between predicted and ground-truth sample geometries as a whole, as illustrated in Fig.~\ref{fig:sample} by the error maps between the predicted and ground truth sample structure, and in Fig.~\ref{fig:samples} showing that smaller or more complex details (such as in samples (b), (g), and (h)) can still be reconstructed with high visual agreement with the ground truth.
+Future work aiming to improve the reconstruction quality may further expand and increase variation for the datasets which the models train on, incorporating samples generated from patient CT images to further solidify its performance when presented with clinical data. Improvements can also be made to the deep learning model architecture and training scheme, for instance,  through physics-informed neural architectures.
+
+In conclusion, this study demonstrates that diffusion deep-learning diffusion models can enable quantitative tomographic reconstruction of the electron density in CST with the novel scanning geometry.
+
+
+% References
+\bibliography{report} % bibliography data in report.bib
+\bibliographystyle{spiebib} % makes bibtex use spiebib.bst
+
+\end{document} 
