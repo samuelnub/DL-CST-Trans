@@ -1,0 +1,109 @@
+\documentclass[a4paper]{spie}
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\diagram}[2]{\begin{figure}[htbp]\centering
+\fbox{\small #1}\caption{#2}\end{figure}}
+\begin{document}
+\section{Methods}
+\subsection{CST physics forward model and data generation}
+
+The single-scatter acquisition geometry followed Yap et al.\cite{yap} A monochromatic point source of unit relative intensity and a parallel-collimated detector rotated together at distances of 1.0 and 0.5\,m from the isocentre, respectively. The central incident ray and the collimation direction were perpendicular. Each detector element collected photons scattered along a line $L$ parallel to the collimation direction through the element at $\mathbf{r}_d$. At rotation angle $\theta$, the energy-integrated signal was expressed as
+\begin{equation}
+\label{eq:data}
+D(\theta,\mathbf{r}_d)=\int_{L(\theta,\mathbf{r}_d)} f(\theta,\mathbf{r}_d,\mathbf{r})\rho_e(\mathbf{r})d\mathbf{r},
+\end{equation}
+where $\rho_e$ denoted electron density. The weight $f$ included the incident intensity at the scattering site $\mathbf r$, inverse-square factors for both paths, attenuation along both paths and the Klein--Nishina differential cross section
+\begin{equation}
+\label{eq:klein}
+K(\phi,E_0)=\tfrac{1}{2}r_e^2\left(\frac{E}{E_0}\right)^2\left[\frac{E}{E_0}+\frac{E_0}{E}-\sin^2(\phi)\right]\;
+\end{equation}
+with $r_e$ the classical electron radius, $\phi$ the angle between incident and outgoing photon directions and $E_0=1$\,MeV. The scattered photon energy was given by
+\begin{equation}
+\label{eq:compton}
+E=\frac{E_0}{1 + \left( \frac{E_0}{m_ec^2} \right)\,(1 - \cos\phi)},
+\end{equation}
+where $m_ec^2=0.511$\,MeV. The scattering angle varied along $L$ even though the two central axes were perpendicular.
+
+The projector divided each detector line at voxel boundaries by Siddon ray tracing and evaluated scattering at segment midpoints. Each contribution was proportional to the segment length, interpolated electron density, detector element area and cosine of the angle of emission relative to the central ray. The incident optical depth was integrated from the source to the midpoint. The outgoing optical depth included half the current segment and all intervening segments towards the detector. The exponential of the negative sum of the two optical depths multiplied the unattenuated contribution. After conversion of the material coefficients to SI units, the projector divided the signal by a fixed scale factor of $1.32722\times10^{-6}$ to obtain relative intensities. A single map of the linear attenuation coefficient $\mu_t$ at 1\,MeV was used on both paths, including after the energy change. Consequently, the measurement depended on material outside the detector line through attenuation of the incident beam.
+
+The side length of the simulated volume increased from 128 to 256\,mm at the original isotropic 1\,mm spacing.\cite{yap} Each volume contained a cylindrical background region and between 1 and 128 randomly placed inserts. The generator selected a medical, industrial or unrestricted material set and assigned each material a pair of values derived from NIST material tables, $(\rho_e,\mu_t)$. Insert shapes were sampled uniformly from spheres, cubes, cuboids and ellipsoids. The sphere radius or cube half-width was sampled uniformly from the integers 4 to 31\,mm. For cuboids and ellipsoids, independent factors drawn uniformly from $[0.5,4)$ scaled the three half-widths or semiaxes. Transverse centre coordinates were drawn from normal distributions centred at voxel index 128 with a common standard deviation $\lfloor256/q\rfloor$, where $q$ was sampled uniformly from the integers 4 to 11 per volume. Axial indices were sampled uniformly from 0 to 255. Rotation angles about each axis were sampled uniformly over $[0,2\pi)$.
+
+The detector was sampled at 400 angles $\theta_j=j\pi/400$, $j=0,\ldots,399$. Contributions were accumulated in 100 equal energy intervals spanning approximately 0.3020 to 0.3842\,MeV. Summation over energy yielded a $256\times400$ array of relative intensities $y$ for each axial position. Each array was paired with the corresponding $256\times256$ slices of both material maps. The incident paths in the volume could traverse other slices.
+
+The selected dataset comprised 125,000 pairs from 519 phantoms. Phantom identifiers were ordered by the SHA-256 digest of the seed (42) and identifier separated by a colon. The first 51 phantoms formed the validation set (13,020 pairs), the next 51 formed the test set (12,268 pairs) and the remaining 417 formed the training set (99,712 pairs). The number of included slices varied between phantoms.
+
+Separate models were trained on noiseless measurements and on measurements with a nominal signal-to-noise ratio of 10\,dB. For each nonzero array the exposure $a$ was chosen to give a ratio of signal energy to expected noise energy of 10. Independent Poisson counts were converted back to intensity units according to
+\begin{equation}
+ a=10\frac{\sum_i y_i}{\sum_i y_i^2},\qquad
+ N_i\sim\mathrm{Poisson}(a y_i),\qquad \widetilde y_i=N_i/a ,
+\end{equation}
+where $i$ indexed detector and view jointly. Zero arrays remained zero. The image channels and measurements were scaled independently to $[-1,1]$ using the extrema recorded across all 125,000 clean pairs, including the held-out partitions. The minima were zero and the maxima were $5.43108\times10^{24}$\,cm$^{-3}$, $1.52321$\,cm$^{-1}$ and $R=0.254702$ in relative intensity units, respectively. Noisy values beyond the clean range were retained.
+
+\subsection{Deep learning diffusion transformer}
+
+A conditional diffusion transformer based on JiT-B/16\cite{jit} was trained to predict the two clean material maps along a linear path from Gaussian noise to the normalised target $x$. For each training pair, a scalar $u\sim\mathcal N(0,1)$ and an independent noise image $\epsilon\sim\mathcal N(0,I)$ were sampled. With $c$ denoting the measurement and acquisition information, the network prediction was
+\begin{equation}
+ t=(1+\exp(-u))^{-1},\qquad x_t=t x+(1-t)\epsilon,\qquad
+ \widehat x=F_{\vartheta}(x_t,t,c).
+\end{equation}
+The baseline minimised the batch mean of the image loss $\mathcal L_{\rm im}$. Both channels received equal weight, and a capped signal-to-noise ratio determined the time weighting\cite{hang} according to
+\begin{equation}
+ \mathcal L_{\rm im}=\min\!\left\{\frac{t^2}{(1-t)^2},5\right\}
+ \sum_{m=1}^{2}\frac{\|\widehat x_m-x_m\|_F^2}{256^2}.
+\end{equation}
+The ratio in the loss concerned the interpolation of the target with Gaussian noise and was independent of the Poisson exposure.
+
+A strided convolution mapped non-overlapping $16\times16$ patches of the two-channel state to 128 features each. A linear projection expanded each patch to 768 features, giving 256 image tokens. The transformer comprised 12 blocks with 12 attention heads per block, rotary position embeddings, adaptive root-mean-square normalisation and gated feed-forward layers with SwiGLU activations. The three voxel spacings and source distance were linearly embedded. A separate linear embedding of the relative axial position $2z/255-1$ was multiplied by 0.1 and added to the acquisition embedding. The resulting vector, a fixed null-class embedding and a time embedding determined the shifts, scales and residual gates within each image block. After block four, 32 context tokens were prepended using the acquisition and null-class embeddings with learned positional offsets. The context tokens were removed before projecting each image token to $16\times16\times2$ output values. Compatible pretrained JiT image and time parameters were transferred. The material input and output layers and measurement conditioning modules were initialised separately.
+
+Training comprised 100 epochs with two batches of 64 slices per optimiser update. CMuon was applied to selected hidden weight matrices in the transformer and attention modules with Nesterov momentum 0.95 and five Newton--Schulz iterations. AdamW was applied to the remaining parameters with $(\beta_1,\beta_2)=(0.9,0.999)$ and $\epsilon=10^{-8}$. The AdamW learning rate increased linearly from $10^{-5}$ to $10^{-4}$ over one epoch and decreased by cosine annealing to $10^{-6}$. The CMuon rate was ten times the AdamW rate. Weight decay was 0.01, the gradient norm was clipped at 1 and an exponential moving average of the parameters was maintained with decay 0.999. Validation used 128 samples every five epochs.
+
+\subsection{Spatial geometric measurement conditioning}
+
+A scattering site within a patch could contribute directly only to detector lines intersecting the patch. The incident and outgoing paths could also cross other patches. Two conditioning branches therefore provided each image token with measurements selected by the detector geometry and with information from complete views. Related approaches in cone-beam CT included the aggregation of view-specific features for individual reconstruction points in DIF-Net\cite{dif} and cross-regional and cross-view feature learning in C$^2$RV.\cite{crv} The local representation used here was computed from detector intervals associated with an entire CST image patch.
+
+For each patch and view, the centres of the four corner pixels were projected parallel to the collimation direction onto the detector. The minimum and maximum continuous detector indices were rounded down and up, respectively, and clipped to the detector extent. The largest interval across all patches and views determined a common window length of 24 samples. Shorter intervals were extended on both sides as evenly as possible, shifting the window inwards at detector boundaries. All samples in the window were retained, including neighbouring lines outside the projected interval.
+
+For patch $p$, let $Y_p\in\mathbb R^{24\times400}$ contain the selected measurements in angular order. The detector index of the first row could vary with view. An orthonormal type-II discrete cosine transform was applied along each axis. With $C_{k,n}$ denoting the first $k$ rows of the length-$n$ transform matrix, the retained coefficients were
+\begin{equation}
+ B_p=C_{16,24}Y_p C_{192,400}^{\mathsf T}.
+\end{equation}
+The detector transform was evaluated by sliding its basis functions along each view, so patches sharing a window reused the same coefficients. The 3,072 coefficients per patch were flattened with angular frequency varying fastest and divided into four vectors of length 768. Each vector passed through a shared linear projection and received a learned embedding identifying its position among the four vectors.
+
+The global branch projected each complete 256-element detector profile to one token of width 768. A two-layer network embedded $(\sin\theta_j,\cos\theta_j)$. The angle and acquisition embeddings were added to the corresponding view token before two self-attention blocks mixed information across the 400 views. After every second image block, each image token first attended to its four local measurement tokens. The updated sequence, including any context tokens, then attended to all view tokens. Separate learned gates initialised to 0.01 scaled the two residual updates. Both reconstruction methods used the same conditioning branches.
+
+\diagram{Diagram placeholder for patch and view conditioning}{Detector intervals for one image patch at three rotation angles and the corresponding windows across all views. The local branch supplied four tokens per patch. The global branch supplied one token per view to all image patches.}
+
+\subsection{Physics-informed training and inference}
+
+\paragraph{Differentiable forward projection.}
+Both physics calculations approximated the volumetric acquisition by a scan of a single slice. Non-overlapping $4\times4$ averages reduced each decoded slice to $64\times64$ pixels. The projector used 4\,mm spacing, 64 detector elements and 100 equally spaced views over $[0,\pi)$. Incident paths were evaluated in the plane of the reconstructed slice. The enlarged detector area was accounted for by dividing the simulated flux by 16. The implementation reused ray geometry across images and material combinations. Processing 1,024 rays at a time and grouping source paths in chunks of up to 98,304 scattering sites allowed partial gradients to be accumulated without retaining all ray computations simultaneously.
+
+\paragraph{Material-specific training residuals.}
+Following the use of physical residuals in diffusion training,\cite{pidm} the image objective was augmented with a discrepancy between simulated spectra. Both predicted and reference channels were mapped back to physical units. Before pooling, a decoded value $v$ in a channel of range $s$ was transformed to $(s/100)\log(1+\exp(100v/s))$ to impose positivity smoothly. Let $P$ denote the area-corrected coarse projector with 64 energy bins over the acquisition band. Using the resulting pooled fields, three spectra were calculated per example,
+\begin{equation}
+ D_{\rm ref}=P(\rho_e,\mu_t),\qquad
+ D_{\rho}=P(\widehat\rho_e,\mu_t),\qquad
+ D_{\mu}=P(\rho_e,\widehat\mu_t).
+\end{equation}
+Holding the complementary field at its reference value isolated the direct derivative of each residual with respect to one predicted channel. Both derivatives updated shared network parameters. The reference spectrum was simulated from the target slice so that all three calculations used identical spatial and spectral discretisations. The network received the energy sum as input even when the auxiliary loss used the full simulated spectra.
+
+The physics-informed model minimised the batch mean of $\mathcal L_{\rm im}+\mathcal L_{\rm phys}$, where
+\begin{equation}
+ \mathcal L_{\rm phys}=\frac{0.079817}{6400}
+ \min\!\left\{1,\frac{(1-t)^2}{0.0625\,t^2}\right\}
+ \sum_{b\in\{\rho,\mu\}}\left\|\frac{2(D_b-D_{\rm ref})}{R}\right\|_F^2 .
+\end{equation}
+Squared differences were summed over energy and averaged over detector--view pairs. The time factor remained unity through $t=0.8$ and decreased towards zero as $t$ approached 1.
+
+\paragraph{Reconstruction and optional measurement guidance.}
+Starting from standard Gaussian noise, the sampler took 32 explicit Euler steps at $t_k=k/32$ followed by a clean prediction at $t=1$. With $\widehat x_k=F_\vartheta(x_{t_k},t_k,c)$, the update was
+\begin{equation}
+ x_{t_{k+1}}=x_{t_k}+\frac{\widehat x_k-x_{t_k}}{32\max(1-t_k,0.05)}-d_k .
+\end{equation}
+Unguided sampling used $d_k=0$. The optional correction adapted diffusion posterior sampling (DPS)\cite{dps} to the conditional flow. Both predicted channels were decoded, clipped below at zero and pooled. The coarse projector simulated both channels jointly and summed 256 energy bins. The observed array was averaged over groups of four adjacent detector elements and subsampled every fourth view. The discrepancy was the root-mean-square difference between the area-corrected simulation and the reduced observation, divided by $R$. Its gradient $g_k$ with respect to the current state was propagated through the projector and the frozen network. No reference material map entered the correction.
+
+The default correction was $d_k=10^{-3}w_k g_k/s_k$, rescaled if necessary to limit its root-mean-square magnitude to 0.05 per sample. The weights $w_k$ were interpolated linearly between steps $(0,4,8,12,16,20,23,24)$ with values $(0.2,0.5,1,1,0.75,0.45,0.2,0.1)$ and set to zero thereafter. Each $s_k$ was the median gradient root-mean-square magnitude across one observation from each of 32 training phantoms on calibration trajectories with correction strengths multiplied by 0.250401.
+
+\diagram{Diagram placeholder for the differentiable projector}{Coarse CST projection during training and guided inference. Training compared two single-channel substitutions with a shared reference spectrum. Guided inference compared the energy sum from both predicted channels with the measured intensities.}
+\input{references}
+\end{document}
